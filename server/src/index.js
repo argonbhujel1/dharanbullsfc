@@ -1,4 +1,6 @@
 import "dotenv/config";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -8,7 +10,9 @@ import rateLimit from "express-rate-limit";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
-const app=express(),prisma=new PrismaClient(),port=process.env.PORT||5000;\nconst JWT_SECRET=process.env.JWT_SECRET||"dharan-bulls-public-demo-secret-change-later";\nconst DEFAULT_ADMIN_EMAIL="admin@dharanbulls",DEFAULT_ADMIN_PASSWORD="bullsadmin@123";
+const app=express(),prisma=new PrismaClient(),port=process.env.PORT||5000;
+const JWT_SECRET=process.env.JWT_SECRET||"dharan-bulls-public-demo-secret-change-later";
+const DEFAULT_ADMIN_EMAIL="admin@dharanbulls",DEFAULT_ADMIN_PASSWORD="bullsadmin@123";
 const origins=(process.env.CLIENT_ORIGIN||"http://localhost:5173").split(",").map(x=>x.trim());
 app.set("trust proxy",1);app.use(helmet());app.use(cors({origin:(origin,cb)=>!origin||origins.includes(origin)?cb(null,true):cb(new Error("Origin not allowed")),credentials:true}));
 app.use((req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)&&req.headers.origin&&!origins.includes(req.headers.origin))return res.status(403).json({error:"Request origin is not allowed."});next()});app.use(express.json({limit:"2mb"}));app.use(cookieParser());app.use(morgan(process.env.NODE_ENV==="production"?"combined":"dev"));
@@ -34,6 +38,14 @@ for(const [key,cfg] of Object.entries(resources)){
  app.put("/api/"+key+"/:id",auth,asyncRoute(async(req,res)=>{const data=await model.update({where:{id:req.params.id},data:cfg.create(req.body||{})});res.json({data})}));
  app.delete("/api/"+key+"/:id",auth,asyncRoute(async(req,res)=>{await model.delete({where:{id:req.params.id}});res.json({ok:true})}));
 }
+// Serve the built React website from this same Express application.
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const clientDist = path.resolve(__dirname, "../../client/dist");
+app.use(express.static(clientDist));
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api/")) return next();
+  res.sendFile(path.join(clientDist, "index.html"), (err) => err && next(err));
+});
 app.use((req,res)=>res.status(404).json({error:"Route not found",path:req.path}));
 app.use((err,_req,res,_next)=>{console.error(err);if(err.code==="P2002")return res.status(409).json({error:"That slug or record already exists."});if(err.code==="P2025")return res.status(404).json({error:"Record not found."});res.status(500).json({error:process.env.NODE_ENV==="production"?"Something went wrong. Please try again.":err.message})});
 app.listen(port,()=>console.log("Dharan Bulls FC API listening on "+port));
