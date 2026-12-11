@@ -1,15 +1,12 @@
 services:
   - type: web
     name: dharan-bulls-fc
-    runtime: node
-    plan: free
-    buildCommand: npm install && npm run build
-    startCommand: npm start
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
     healthCheckPath: /api/health
     envVars:
-      - key: NODE_ENV
-        value: production
-      - key: DATABASE_URL
-        sync: false
-      - key: JWT_SECRET
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SECRET_KEY
         generateValue: true

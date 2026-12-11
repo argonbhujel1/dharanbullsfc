@@ -1,23 +1,14 @@
-# Dharan Bulls FC — Official Website
+# Dharan Bulls FC
 
-A modern official club website built by UUCC (United Utility & Computing Company).
+A single-app football club website built with Flask, Jinja HTML templates, CSS and vanilla JavaScript.
 
-## Stack
+## Run locally
 
-- React + Vite
-- Node.js + Express
-- PostgreSQL + Prisma ORM
-- Tailwind CSS + Framer Motion
+```bash
+pip install -r requirements.txt
+python app.py
+```
 
-## Structure
+Open `http://localhost:5000`. Admin: `/admin`. Configure `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `SECRET_KEY` as environment variables before production use. Data is stored in SQLite (`dharan_bulls.db`).
 
-- `client/` — public website and admin interface
-- `server/` — REST API and Prisma database schema
-
-## Development
-
-See `client/README.md` and `server/README.md` for setup instructions.
-
-## Credits
-
-Technology & Digital Solutions by **UUCC — United Utility & Computing Company**.
+Deploy with the included Render Blueprint (`render.yaml`).
