@@ -2,7 +2,6 @@ import "dotenv/config";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
-import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
@@ -13,9 +12,7 @@ import { PrismaClient } from "@prisma/client";
 const app=express(),prisma=new PrismaClient(),port=process.env.PORT||5000;
 const JWT_SECRET=process.env.JWT_SECRET||"dharan-bulls-public-demo-secret-change-later";
 const DEFAULT_ADMIN_EMAIL="admin@dharanbulls",DEFAULT_ADMIN_PASSWORD="bullsadmin@123";
-const origins=(process.env.CLIENT_ORIGIN||"http://localhost:5173").split(",").map(x=>x.trim());
-app.set("trust proxy",1);app.use(helmet());app.use(cors({origin:(origin,cb)=>!origin||origins.includes(origin)?cb(null,true):cb(new Error("Origin not allowed")),credentials:true}));
-app.use((req,res,next)=>{if(["POST","PUT","PATCH","DELETE"].includes(req.method)&&req.headers.origin&&!origins.includes(req.headers.origin))return res.status(403).json({error:"Request origin is not allowed."});next()});app.use(express.json({limit:"2mb"}));app.use(cookieParser());app.use(morgan(process.env.NODE_ENV==="production"?"combined":"dev"));
+app.set("trust proxy",1);app.use(helmet());app.use(express.json({limit:"2mb"}));app.use(cookieParser());app.use(morgan(process.env.NODE_ENV==="production"?"combined":"dev"));
 app.use("/api",rateLimit({windowMs:15*60*1000,limit:300,standardHeaders:"draft-7",legacyHeaders:false}));
 const cookieOptions={httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:process.env.NODE_ENV==="production"?"none":"lax",path:"/",maxAge:12*60*60*1000};
 async function auth(req,res,next){try{const token=req.cookies.db_admin;if(!token)throw Error();const decoded=jwt.verify(token,JWT_SECRET);const account=await prisma.adminUser.findUnique({where:{id:decoded.sub},select:{active:true}});if(!account?.active)return res.status(401).json({error:"Admin account is inactive."});req.adminId=decoded.sub;next()}catch{return res.status(401).json({error:"Please sign in again."})}}
@@ -33,7 +30,7 @@ const resources={
 };
 for(const [key,cfg] of Object.entries(resources)){
  const model=prisma[cfg.model];
- app.get("/api/"+key,asyncRoute(async(req,res)=>{let isAdmin=false;try{const t=req.cookies.db_admin;if(t){const decoded=jwt.verify(t,process.env.JWT_SECRET);const a=await prisma.adminUser.findUnique({where:{id:decoded.sub},select:{active:true}});isAdmin=!!a?.active}}catch{}const where=isAdmin?undefined:cfg.publicWhere;const data=await model.findMany({where,orderBy:cfg.orderBy,take:100});res.json({data})}));
+ app.get("/api/"+key,asyncRoute(async(req,res)=>{let isAdmin=false;try{const t=req.cookies.db_admin;if(t){const decoded=jwt.verify(t,JWT_SECRET);const a=await prisma.adminUser.findUnique({where:{id:decoded.sub},select:{active:true}});isAdmin=!!a?.active}}catch{}const where=isAdmin?undefined:cfg.publicWhere;const data=await model.findMany({where,orderBy:cfg.orderBy,take:100});res.json({data})}));
  app.post("/api/"+key,auth,asyncRoute(async(req,res)=>{const data=await model.create({data:cfg.create(req.body||{})});res.status(201).json({data})}));
  app.put("/api/"+key+"/:id",auth,asyncRoute(async(req,res)=>{const data=await model.update({where:{id:req.params.id},data:cfg.create(req.body||{})});res.json({data})}));
  app.delete("/api/"+key+"/:id",auth,asyncRoute(async(req,res)=>{await model.delete({where:{id:req.params.id}});res.json({ok:true})}));
