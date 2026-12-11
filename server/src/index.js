@@ -29,7 +29,7 @@ const resources={
 };
 for(const [key,cfg] of Object.entries(resources)){
  const model=prisma[cfg.model];
- app.get("/api/"+key,asyncRoute(async(req,res)=>{const where=req.path.startsWith("/api")&&req.headers.authorization?undefined:cfg.publicWhere;const data=await model.findMany({where,orderBy:cfg.orderBy,take:100});res.json({data})}));
+ app.get("/api/"+key,asyncRoute(async(req,res)=>{let isAdmin=false;try{const t=req.cookies.db_admin;if(t){const decoded=jwt.verify(t,process.env.JWT_SECRET);const a=await prisma.adminUser.findUnique({where:{id:decoded.sub},select:{active:true}});isAdmin=!!a?.active}}catch{}const where=isAdmin?undefined:cfg.publicWhere;const data=await model.findMany({where,orderBy:cfg.orderBy,take:100});res.json({data})}));
  app.post("/api/"+key,auth,asyncRoute(async(req,res)=>{const data=await model.create({data:cfg.create(req.body||{})});res.status(201).json({data})}));
  app.put("/api/"+key+"/:id",auth,asyncRoute(async(req,res)=>{const data=await model.update({where:{id:req.params.id},data:cfg.create(req.body||{})});res.json({data})}));
  app.delete("/api/"+key+"/:id",auth,asyncRoute(async(req,res)=>{await model.delete({where:{id:req.params.id}});res.json({ok:true})}));
